@@ -5,6 +5,19 @@ edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "A thin shell around Splash and Relax-JIT surfaces: one JSON store, a socket, a top strip"
 
+# The phone starts tb-shell as this shared library behind tinybot's tiny launcher (no TLS of its
+# own; makepad_linux_main): the app's thread-locals then live in dynamic TLS, clear of the 0xc00
+# bytes past the thread pointer that the vendor GLES (libGLES_meow.so via libhybris) scans for its
+# word. As an executable, the static TLS grew past that on upstream 15cf31c3a (0xd08 bytes).
+[lib]
+name = "tb_shell"
+path = "src/main.rs"
+crate-type = ["cdylib"]
+
+[[bin]]
+name = "tb-shell"
+path = "src/main.rs"
+
 [dependencies]
 # `dock` stays off (its ghost tab draws in the top overlay tier); `rich_text` turns on
 # native GPU `Markdown`, `TextFlow`, `Html`, `MathView` (LaTeX), and `LogList`.
