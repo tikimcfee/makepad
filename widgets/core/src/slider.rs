@@ -3071,11 +3071,16 @@ impl Slider {
 
     fn set_internal(&mut self, external: f64) -> bool {
         let old = self.relative_value;
-        // A value outside min..max (a default of 0 on a -70..-15 range, a bound that moved under
-        // it) would put the cap past the track's end, off the slider.
-        let travel = taper_to_travel(self.taper, external, self.min, self.max, self.default, self.step);
-        self.relative_value = if travel.is_nan() { 0.0 } else { travel.clamp(0.0, 1.0) };
+        self.relative_value =
+            taper_to_travel(self.taper, external, self.min, self.max, self.default, self.step);
         old != self.relative_value
+    }
+
+    /// Where the cap sits on the track: the travel, kept on it. A value outside min..max (a
+    /// default of 0 on a -70..-15 range, a bound that moved under it) keeps its travel, but its
+    /// cap stays at the track's end instead of being drawn past it, off the slider.
+    fn travel_on_track(&self) -> f64 {
+        if self.relative_value.is_nan() { 0.0 } else { self.relative_value.clamp(0.0, 1.0) }
     }
 
     pub fn update_text_input(&mut self, cx: &mut Cx) {
@@ -3113,7 +3118,7 @@ impl Slider {
         // its head and the value bar follows it.
         let drawn = if self.cap_viscosity > 0.0 || self.cap_field_reach > 0.0 {
             let (stretch, dir, press, sqa, sqx, drawn) =
-                self.cap_motion.read(self.relative_value, self.cap_size * 0.5, self.dragging.is_some());
+                self.cap_motion.read(self.travel_on_track(), self.cap_size * 0.5, self.dragging.is_some());
             self.draw_bg.cap_stretch = stretch;
             self.draw_bg.cap_dir = dir;
             self.draw_bg.cap_press = press;
@@ -3148,7 +3153,7 @@ impl Slider {
             self.draw_bg.cap_pointer_along = 0.0;
             self.draw_bg.cap_pointer_across = 0.0;
             self.draw_bg.cap_time = 0.0;
-            self.relative_value
+            self.travel_on_track()
         };
         self.draw_bg.slide_pos = drawn as f32;
         let origin =
@@ -3284,7 +3289,7 @@ impl Slider {
         if self.cap_viscosity <= 0.0 && self.cap_field_reach <= 0.0 {
             return;
         }
-        self.cap_motion.kick(cx, jump, self.relative_value);
+        self.cap_motion.kick(cx, jump, self.travel_on_track());
     }
 
     /// The pointer, wherever it is on the window, read against the cap:
@@ -3313,7 +3318,7 @@ impl Slider {
                 abs.x - (rect.pos.x + rect.size.x * 0.5),
             ),
         };
-        let cap_at = fader_cap_center(self.relative_value, extent, self.cap_size, self.track_inset);
+        let cap_at = fader_cap_center(self.travel_on_track(), extent, self.cap_size, self.track_inset);
         let rel = (along - cap_at, across);
         let at = (along, across);
         // The distance to the cap's edge goes to the arbiter: only the
@@ -3338,7 +3343,7 @@ impl Slider {
     /// for while anything still moves.
     fn cap_motion_tick(&mut self, cx: &mut Cx, event: &Event) {
         let dragging = self.dragging.is_some();
-        if self.cap_motion.tick(cx, event, self.relative_value, dragging, self.cap_viscosity) {
+        if self.cap_motion.tick(cx, event, self.travel_on_track(), dragging, self.cap_viscosity) {
             self.draw_bg.redraw(cx);
         }
     }
