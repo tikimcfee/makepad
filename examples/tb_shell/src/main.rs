@@ -804,7 +804,7 @@ impl App {
         s.wifi_state = env("TB_WIFI_STATE").unwrap_or_else(|| "/run/tinybot/wifi-state".into());
         s.power_state = env("TB_POWER_STATE").unwrap_or_else(|| "/run/tinybot/power-state".into());
 
-        self.st.log_cursor = log_ring::read_since(u64::MAX, 0).0;
+        self.st.log_cursor = log_ring::read_since(u64::MAX, 0).newest;
         self.st.split = split::Split::from_env();
         self.st.trace = paneltrace::PanelTrace::from_env();
         self.st.placement = sched::Placement::from_env();
@@ -2442,7 +2442,7 @@ impl App {
                 let other_lib = self.st.persist.base_and_lib_except(name);
                 let ahead = lines_ahead(other_lib.lines().count());
                 let check_code = format!("{PRELUDE}{other_lib}{body}\nView{{}}\n");
-                let raw_errors = makepad_widgets::splash::validate_splash_body_with_host_io(cx, &check_code);
+                let raw_errors = makepad_widgets::splash::validate_splash_body(cx, &check_code, false);
                 let _ = take_splash_host_requests();
                 if !raw_errors.is_empty() {
                     let errors: Vec<JsonValue> = raw_errors
@@ -2569,7 +2569,7 @@ impl App {
             let Some(name) = path.file_stem().map(|s| s.to_string_lossy().to_string()) else { continue };
             let Ok(body) = std::fs::read_to_string(&path) else { continue };
             let full = self.full_source(&body);
-            let raw_errors = makepad_widgets::splash::validate_splash_body_with_host_io(cx, &full);
+            let raw_errors = makepad_widgets::splash::validate_splash_body(cx, &full, false);
             let _ = take_splash_host_requests();
             if !raw_errors.is_empty() {
                 let errors: Vec<JsonValue> = raw_errors
@@ -2703,7 +2703,7 @@ impl App {
         // Always validate in throwaway isolate when panel is off, replacing an existing surface,
         // or showing a background (`--back`) surface that starts parked!
         if !created || self.st.panel_off || !will_be_visible {
-            let raw_errors = makepad_widgets::splash::validate_splash_body_with_host_io(cx, &full);
+            let raw_errors = makepad_widgets::splash::validate_splash_body(cx, &full, false);
             let _ = take_splash_host_requests();
             if !raw_errors.is_empty() {
                 let errors: Vec<JsonValue> = raw_errors
@@ -3060,7 +3060,7 @@ impl App {
     }
 
     fn errors_to_watchers(&mut self) {
-        let (cursor, lines) = log_ring::read_since(self.st.log_cursor, usize::MAX);
+        let log_ring::LogRead { newest: cursor, lines, .. } = log_ring::read_since(self.st.log_cursor, usize::MAX);
         if lines.is_empty() {
             return;
         }

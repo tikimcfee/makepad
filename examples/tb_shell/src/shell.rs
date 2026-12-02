@@ -1711,7 +1711,9 @@ impl Shell {
             WidgetRef::script_from_value(vm, value)
         });
         if let Some(mut inner) = splash.borrow_mut::<Splash>() {
-            inner.set_host_io_only(true);
+            // host bridge only: no network, no local resources (upstream's HostGrants::NONE, which
+            // replaced set_host_io_only)
+            inner.set_grants(makepad_widgets::widget_async::HostGrants::NONE);
             inner.set_debug_name(name);
             inner.set_host_tag(cx, Some(name.to_string()));
         }
